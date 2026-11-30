@@ -1,8 +1,14 @@
 // ============================================================
-// Jenkins pipeline - runs the test suite on your Jenkins server.
-// Explained in Jenkins-Guide.md, Lessons 9A and 9B.
+// Jenkins pipeline - BookStore UI suite (production-style).
+// Built by the Multibranch Pipeline job "bookstore-multibranch".
+// Explained in Jenkins-Guide.md, Lesson 9D.
 //
-// The GitHub Actions twin of this file is .github/workflows/ci.yml.
+//   feature branches : Compile + Smoke tests (@smoke)         fast feedback
+//   main             : Compile + Full regression              the real gate
+//   main, nightly    : Full regression, ~21:00                catches changes outside the code
+//   any branch       : Build with Parameters + TAGS           runs exactly that
+//
+// The GitHub Actions twin is .github/workflows/ci.yml (pull-request checks).
 // ============================================================
 
 // Runs a command with the right shell for the agent: sh on Linux/macOS,
@@ -17,66 +23,120 @@ def runCmd(String command) {
 
 pipeline {
 
-    // Run on any available agent. You have one: your laptop.
+    // Any free executor. In a company: agent { label 'windows && chrome' }.
     agent any
 
-    // Use the JDK and Maven registered under these names in
-    // Manage Jenkins > Tools.
+    // JDK and Maven registered under these names in Manage Jenkins > Tools.
     tools {
         jdk   'jdk-21'
         maven 'maven-3.9.9'
     }
 
-    // The "Build with Parameters" form. Automatic builds (polling, cron)
-    // use the defaults, so the defaults are the normal full run.
+    // "Build with Parameters". Automatic builds use the defaults:
+    // TAGS empty = the branch's default suite.
     parameters {
-        string(name: 'TAGS', defaultValue: '@ui',
-               description: 'Cucumber tag expression, e.g. @ui (all), @books, @negative, @toBeRunNow, "@books and not @negative". @wip and @disabled are always excluded.')
+        string(name: 'TAGS', defaultValue: '',
+               description: 'Leave EMPTY for the default suite (smoke on feature branches, full regression on main). Or enter a Cucumber tag expression to run exactly that, e.g. @books, @negative, "@books and not @negative". @wip and @disabled are always excluded.')
         choice(name: 'BROWSER', choices: ['chrome', 'edge', 'firefox'],
                description: 'Browser to run in. firefox only if it is installed.')
         booleanParam(name: 'HEADLESS', defaultValue: true,
                      description: 'Untick to watch the browser.')
     }
 
-    // Parameters become environment variables, which the framework reads:
-    //   BOOKSTORE_*           -> ConfigReader (before config.properties)
-    //   CUCUMBER_FILTER_TAGS  -> Cucumber (replaces @CucumberOptions tags)
+    // Read by ConfigReader (BOOKSTORE_*). EXCLUDED_TAGS is reused by every
+    // test stage, so unfinished (@wip) and parked (@disabled) scenarios never run.
     environment {
-        BOOKSTORE_BROWSER    = "${params.BROWSER}"
-        BOOKSTORE_HEADLESS   = "${params.HEADLESS}"
-        CUCUMBER_FILTER_TAGS = "(${params.TAGS}) and not @wip and not @disabled"
+        BOOKSTORE_BROWSER  = "${params.BROWSER}"
+        BOOKSTORE_HEADLESS = "${params.HEADLESS}"
+        EXCLUDED_TAGS      = 'not @wip and not @disabled'
     }
 
     options {
-        timeout(time: 30, unit: 'MINUTES')               // stop a hung build
-        buildDiscarder(logRotator(numToKeepStr: '20'))   // keep the last 20 builds
-        disableConcurrentBuilds()                        // one build at a time
+        timeout(time: 30, unit: 'MINUTES')                    // stop a hung build
+        buildDiscarder(logRotator(numToKeepStr: '20',          // keep 20 builds...
+                                  artifactNumToKeepStr: '10')) // ...but reports for 10
+        disableConcurrentBuilds(abortPrevious: true)          // new commit cancels the outdated build
+        timestamps()                                          // time on every log line
     }
 
+    // Nightly full regression on main only. Commits are detected by branch
+    // indexing (webhooks in a company), so there is no pollSCM.
     triggers {
-        pollSCM('H/5 * * * *')   // new commits?  check about every 5 minutes
-        cron('H 21 * * *')       // full regression every evening, between 21:00 and 21:59
+        cron(env.BRANCH_NAME == 'main' ? 'H 21 * * *' : '')
     }
 
     stages {
 
-        stage('Versions') {
+        stage('Build info') {
             steps {
+                echo "Branch: ${env.BRANCH_NAME} | Build: #${env.BUILD_NUMBER} | Commit: ${env.GIT_COMMIT}"
+                echo "Browser: ${params.BROWSER} | Headless: ${params.HEADLESS} | TAGS: '${params.TAGS}'"
                 runCmd('java -version')
                 runCmd('mvn -v')
             }
         }
 
-        stage('Test') {
+        // Compile errors fail HERE, so a red "Test" stage always means tests.
+        stage('Compile') {
             steps {
-                echo "Tags: ${env.CUCUMBER_FILTER_TAGS} | Browser: ${params.BROWSER} | Headless: ${params.HEADLESS}"
-                runCmd('mvn -B -ntp clean test')
+                runCmd('mvn -B -ntp clean test-compile')
+            }
+        }
+
+        // Feature branches: a few key scenarios, minutes of feedback.
+        stage('Smoke tests') {
+            when {
+                allOf {
+                    not { branch 'main' }
+                    expression { return (params.TAGS ?: '').trim() == '' }
+                }
+            }
+            environment {
+                CUCUMBER_FILTER_TAGS = "(@smoke) and ${env.EXCLUDED_TAGS}"
+            }
+            steps {
+                script { currentBuild.description = "smoke | ${params.BROWSER}" }
+                echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
+                runCmd('mvn -B -ntp test')
+            }
+        }
+
+        // main (after every merge, and nightly): everything that is finished.
+        stage('Full regression') {
+            when {
+                allOf {
+                    branch 'main'
+                    expression { return (params.TAGS ?: '').trim() == '' }
+                }
+            }
+            environment {
+                CUCUMBER_FILTER_TAGS = "${env.EXCLUDED_TAGS}"
+            }
+            steps {
+                script { currentBuild.description = "regression | ${params.BROWSER}" }
+                echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
+                runCmd('mvn -B -ntp test')
+            }
+        }
+
+        // Any branch, when someone fills in TAGS: run exactly that.
+        stage('Custom run') {
+            when {
+                expression { return (params.TAGS ?: '').trim() != '' }
+            }
+            environment {
+                CUCUMBER_FILTER_TAGS = "(${params.TAGS}) and ${env.EXCLUDED_TAGS}"
+            }
+            steps {
+                script { currentBuild.description = "custom: ${params.TAGS} | ${params.BROWSER}" }
+                echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
+                runCmd('mvn -B -ntp test')
             }
         }
     }
 
-    // Runs after the stages - pass or fail.
     post {
+        // Evidence - even (especially) when tests fail.
         always {
             junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
             cucumber fileIncludePattern: '**/cucumber.json',
@@ -86,10 +146,21 @@ pipeline {
             archiveArtifacts artifacts: 'target/cucumber-reports/**', allowEmptyArchive: true
         }
         success {
-            echo 'All scenarios passed.'
+            echo 'All selected scenarios passed.'
         }
         failure {
-            echo 'Build failed - open Console Output, then Cucumber reports on the build page.'
+            echo "Build failed - ${env.BUILD_URL} : read Console Output from the first ERROR, then Cucumber reports."
+        }
+        // In a team these two would send an email / Teams message.
+        fixed {
+            echo 'FIXED: green again after a failure.'
+        }
+        regression {
+            echo 'REGRESSION: this branch was green and is now failing.'
+        }
+        // Last of all: empty the workspace so the next build starts clean.
+        cleanup {
+            deleteDir()
         }
     }
 }
