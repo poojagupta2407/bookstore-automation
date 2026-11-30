@@ -37,7 +37,7 @@ Feature: Book Store catalogue
 
 
   # BKS-01
-  @toBeRunNow
+  @toBeRunNow @smoke
   Scenario: The catalogue lists every book
     Then the number of books listed should be 8
 
@@ -51,7 +51,7 @@ Feature: Book Store catalogue
     And the number of books listed should be <count>
 
     # BKS-02
-    @toBeRunNow
+    @toBeRunNow @smoke
     Examples: By title
       | keyword   | title                                     | count |
       | Git       | Git Pocket Guide                          | 1     |
