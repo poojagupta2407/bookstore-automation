@@ -97,7 +97,8 @@ pipeline {
             steps {
                 script { currentBuild.description = "smoke | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
-                runCmd('mvn -B -ntp test')
+                //runCmd('mvn -B -ntp test')
+                runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
         }
 
@@ -115,7 +116,8 @@ pipeline {
             steps {
                 script { currentBuild.description = "regression | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
-                runCmd('mvn -B -ntp test')
+                //runCmd('mvn -B -ntp test')
+                runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
         }
 
@@ -130,7 +132,8 @@ pipeline {
             steps {
                 script { currentBuild.description = "custom: ${params.TAGS} | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
-                runCmd('mvn -B -ntp test')
+                //runCmd('mvn -B -ntp test')
+                runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
         }
     }
@@ -149,7 +152,11 @@ pipeline {
             echo 'All selected scenarios passed.'
         }
         failure {
-            echo "Build failed - ${env.BUILD_URL} : read Console Output from the first ERROR, then Cucumber reports."
+            //echo "Build failed - ${env.BUILD_URL} : read Console Output from the first ERROR, then Cucumber reports."
+            echo "FAILURE - the pipeline broke (compile, tools, agent). Read Console Output from the first ERROR: ${env.BUILD_URL}console"
+        }
+        unstable {
+            echo "UNSTABLE - tests failed, the pipeline itself is fine. Triage: ${env.BUILD_URL}testReport/"
         }
         // In a team these two would send an email / Teams message.
         fixed {
