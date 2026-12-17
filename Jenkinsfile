@@ -31,6 +31,17 @@ def runTests(String command) {
     }
 }
 
+// Base URL of each test environment. At work these would be different hosts,
+// e.g. https://qa.bookstore.company.com and https://staging.bookstore.company.com.
+// DemoQA has one environment, so both point to it - the mechanism is what matters.
+def baseUrlFor(String env) {
+    switch (env) {
+        case 'qa':      return 'https://demoqa.com'
+        case 'staging': return 'https://demoqa.com'
+        default:        error("Unknown ENV '${env}' - use qa or staging")
+    }
+}
+
 pipeline {
 
     // Any free executor. In a company: agent { label 'windows && chrome' }.
@@ -49,16 +60,22 @@ pipeline {
                description: 'Leave EMPTY for the default suite (smoke on feature branches, full regression on main). Or enter a Cucumber tag expression to run exactly that, e.g. @books, @negative, "@books and not @negative". @wip and @disabled are always excluded.')
         choice(name: 'BROWSER', choices: ['chrome', 'edge', 'firefox'],
                description: 'Browser to run in. firefox only if it is installed.')
+        choice(name: 'ENV', choices: ['qa', 'staging'],
+               description: 'Test environment the suite runs against.')
         booleanParam(name: 'HEADLESS', defaultValue: true,
-                     description: 'Untick to watch the browser.')
+               description: 'Untick to watch the browser.')
     }
 
     // Read by ConfigReader (BOOKSTORE_*). EXCLUDED_TAGS is reused by every
     // test stage, so unfinished (@wip) and parked (@disabled) scenarios never run.
     environment {
-        BOOKSTORE_BROWSER  = "${params.BROWSER}"
-        BOOKSTORE_HEADLESS = "${params.HEADLESS}"
-        EXCLUDED_TAGS      = 'not @wip and not @disabled'
+        BOOKSTORE_BROWSER    = "${params.BROWSER}"
+        BOOKSTORE_HEADLESS   = "${params.HEADLESS}"
+        EXCLUDED_TAGS        = 'not @wip and not @disabled'
+        BOOKSTORE_BASEURL    = "${baseUrlFor(params.ENV)}"
+        BOOKSTORE_LOGINURL   = "${baseUrlFor(params.ENV)}/login"
+        BOOKSTORE_BOOKSURL   = "${baseUrlFor(params.ENV)}/books"
+        BOOKSTORE_PROFILEURL = "${baseUrlFor(params.ENV)}/profile"
     }
 
     options {
@@ -81,6 +98,7 @@ pipeline {
             steps {
                 echo "Branch: ${env.BRANCH_NAME} | Build: #${env.BUILD_NUMBER} | Commit: ${env.GIT_COMMIT}"
                 echo "Browser: ${params.BROWSER} | Headless: ${params.HEADLESS} | TAGS: '${params.TAGS}'"
+                echo "ENV: ${params.ENV} -> ${env.BOOKSTORE_BASEURL}"
                 runCmd('java -version')
                 runCmd('mvn -v')
             }
@@ -105,7 +123,7 @@ pipeline {
                 CUCUMBER_FILTER_TAGS = "(@smoke) and ${env.EXCLUDED_TAGS}"
             }
             steps {
-                script { currentBuild.description = "smoke | ${params.BROWSER}" }
+                script { currentBuild.description = "smoke | ${params.ENV} | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
                 runTests('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
@@ -129,7 +147,7 @@ pipeline {
                 CUCUMBER_FILTER_TAGS = "${env.EXCLUDED_TAGS}"
             }
             steps {
-                script { currentBuild.description = "regression | ${params.BROWSER}" }
+                script { currentBuild.description = "regression | ${params.ENV} | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
                 runTests('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
@@ -150,7 +168,7 @@ pipeline {
                 CUCUMBER_FILTER_TAGS = "(${params.TAGS}) and ${env.EXCLUDED_TAGS}"
             }
             steps {
-                script { currentBuild.description = "custom: ${params.TAGS} | ${params.BROWSER}" }
+                script { currentBuild.description = "custom: ${params.TAGS} | ${params.ENV} | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
                 runTests('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
