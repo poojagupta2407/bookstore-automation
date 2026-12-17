@@ -20,7 +20,7 @@
 # Run this feature:   mvn clean test -Dcucumber.filter.tags="@login"
 # ============================================================
 
-@ui @login @regression @disabled
+@ui @login @regression
 Feature: Login
 
   As a registered Book Store user
@@ -32,7 +32,7 @@ Feature: Login
 
 
   # LOG-01
-  @wip
+
   Scenario: Log in with valid credentials
     When I log in with valid credentials
     Then I should be on my profile page

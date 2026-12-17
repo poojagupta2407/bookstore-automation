@@ -21,6 +21,16 @@ def runCmd(String command) {
     }
 }
 
+// Runs the test command with the DemoQA login injected as the environment
+// variables ConfigReader reads. Values are masked (****) in the log.
+def runTests(String command) {
+    withCredentials([usernamePassword(credentialsId: 'demoqa-login',
+                                      usernameVariable: 'BOOKSTORE_USERNAME',
+                                      passwordVariable: 'BOOKSTORE_PASSWORD')]) {
+        runCmd(command)
+    }
+}
+
 pipeline {
 
     // Any free executor. In a company: agent { label 'windows && chrome' }.
@@ -98,7 +108,7 @@ pipeline {
                 script { currentBuild.description = "smoke | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
-                runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
+                runTests('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
             post {
                 always {
@@ -122,7 +132,7 @@ pipeline {
                 script { currentBuild.description = "regression | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
-                runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
+                runTests('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
             post {
                 always {
@@ -143,7 +153,7 @@ pipeline {
                 script { currentBuild.description = "custom: ${params.TAGS} | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
-                runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
+                runTests('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
             post {
                 always {
@@ -163,7 +173,7 @@ pipeline {
                }
             steps {
                 echo "Re-running: ${readFile('target/rerun/failed_scenarios.txt').trim()}"
-                runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true -Dsuite.file=testng-rerun.xml')
+                runTests('mvn -B -ntp test -Dmaven.test.failure.ignore=true -Dsuite.file=testng-rerun.xml')
                 }
             post {
                  always {
@@ -177,7 +187,7 @@ pipeline {
         // Evidence - even (especially) when tests fail.
         always {
             //junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
-            cucumber fileIncludePattern: '**/cucumber.json',
+            cucumber fileIncludePattern: '**/cucumber*.json',
                      jsonReportDirectory: 'target/cucumber-reports',
                      reportTitle: 'BookStore Automation',
                      mergeFeaturesWithRetest: true,
