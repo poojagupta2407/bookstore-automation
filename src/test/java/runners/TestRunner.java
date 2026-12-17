@@ -41,7 +41,8 @@ import org.testng.annotations.DataProvider;
                 "pretty",
                 "summary",
                 "html:target/cucumber-reports/cucumber.html",
-                "json:target/cucumber-reports/cucumber.json"
+                "json:target/cucumber-reports/cucumber.json",
+                "rerun:target/rerun/failed_scenarios.txt"
         },
         monochrome = true
 )

@@ -100,6 +100,11 @@ pipeline {
                 //runCmd('mvn -B -ntp test')
                 runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
+            post {
+                always {
+                    junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                }
+            }
         }
 
         // main (after every merge, and nightly): everything that is finished.
@@ -119,6 +124,11 @@ pipeline {
                 //runCmd('mvn -B -ntp test')
                 runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
+            post {
+                always {
+                    junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                }
+            }
         }
 
         // Any branch, when someone fills in TAGS: run exactly that.
@@ -135,16 +145,42 @@ pipeline {
                 //runCmd('mvn -B -ntp test')
                 runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true')
             }
+            post {
+                always {
+                    junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                }
+            }
         }
+
+        // Re-runs only the scenarios that failed above. Passed-on-rerun = flaky:
+        // the build stays UNSTABLE (junit keeps the first failure) so it gets looked at.
+        stage('Rerun failed') {
+            when {
+               expression {
+                      fileExists('target/rerun/failed_scenarios.txt') &&
+                      readFile('target/rerun/failed_scenarios.txt').trim() != ''
+                   }
+               }
+            steps {
+                echo "Re-running: ${readFile('target/rerun/failed_scenarios.txt').trim()}"
+                runCmd('mvn -B -ntp test -Dmaven.test.failure.ignore=true -Dsuite.file=testng-rerun.xml')
+                }
+            post {
+                 always {
+                     junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                    }
+                 }
+            }
     }
 
     post {
         // Evidence - even (especially) when tests fail.
         always {
-            junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+            //junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
             cucumber fileIncludePattern: '**/cucumber.json',
                      jsonReportDirectory: 'target/cucumber-reports',
                      reportTitle: 'BookStore Automation',
+                     mergeFeaturesWithRetest: true,
                      trendsLimit: 20
             archiveArtifacts artifacts: 'target/cucumber-reports/**', allowEmptyArchive: true
         }

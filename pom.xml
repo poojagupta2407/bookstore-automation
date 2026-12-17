@@ -29,6 +29,8 @@
 
         <compiler.plugin.version>3.13.0</compiler.plugin.version>
         <surefire.plugin.version>3.5.2</surefire.plugin.version>
+
+        <suite.file>testng.xml</suite.file>      <!-- override: -Dsuite.file=testng-rerun.xml -->
     </properties>
 
     <!-- Only what the 13-file foundation needs. Allure, RestAssured, Jackson,
@@ -91,7 +93,7 @@
                 <version>${surefire.plugin.version}</version>
                 <configuration>
                     <suiteXmlFiles>
-                        <suiteXmlFile>testng.xml</suiteXmlFile>
+                        <suiteXmlFile>${suite.file}</suiteXmlFile>   <!-- was: testng.xml -->
                     </suiteXmlFiles>
                 </configuration>
             </plugin>
