@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- Runs only the scenarios that failed in the main run
+(Jenkins "Rerun failed" stage). -->
+<suite name="BookStore Rerun Suite" verbose="1">
+    <test name="Rerun failed scenarios">
+        <classes>
+            <class name="runners.FailedScenariosRunner"/>
+        </classes>
+    </test>
+</suite>
