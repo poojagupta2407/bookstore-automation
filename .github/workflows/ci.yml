@@ -35,6 +35,8 @@ jobs:
       # Same as -Dheadless=true, through ConfigReader's environment-variable
       # level. The runner has no screen, so the browser must be headless.
       BOOKSTORE_HEADLESS: "true"
+      BOOKSTORE_USERNAME: ${{ secrets.BOOKSTORE_USERNAME }}
+      BOOKSTORE_PASSWORD: ${{ secrets.BOOKSTORE_PASSWORD }}
 
     steps:
       - name: Check out the code
