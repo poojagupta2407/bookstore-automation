@@ -62,6 +62,8 @@ pipeline {
                description: 'Browser to run in. firefox only if it is installed.')
         choice(name: 'ENV', choices: ['qa', 'staging'],
                description: 'Test environment the suite runs against.')
+        booleanParam(name: 'CROSS_BROWSER', defaultValue: false,
+               description: 'Also run the smoke tests in Chrome AND Edge in parallel.')
         booleanParam(name: 'HEADLESS', defaultValue: true,
                description: 'Untick to watch the browser.')
     }
@@ -179,6 +181,43 @@ pipeline {
                 }
             }
         }
+
+        // Same smoke tests in every supported browser, in parallel. Each cell gets its own
+        // agent workspace, so the two Maven runs can't overwrite each other's target/ folder.
+        stage('Cross-browser smoke') {
+            when { expression { params.CROSS_BROWSER } }
+                matrix {
+                    axes {
+                        axis {
+                            name 'BROWSER_AXIS'
+                            values 'chrome', 'edge'
+                        }
+                    }
+                    agent any
+                    stages {
+                        stage('Smoke') {
+                            tools {
+                                jdk   'jdk-21'
+                                maven 'maven-3.9.9'
+                            }
+                            environment {
+                                BOOKSTORE_BROWSER    = "${BROWSER_AXIS}"
+                                CUCUMBER_FILTER_TAGS = "(@smoke) and ${env.EXCLUDED_TAGS}"
+                            }
+                            steps {
+                                echo "Cross-browser: ${BROWSER_AXIS}"
+                                runCmd('mvn -B -ntp clean test -Dmaven.test.failure.ignore=true')
+                            }
+                            post {
+                                always {
+                                    junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                                }
+                                cleanup { deleteDir() }
+                            }
+                        }
+                    }
+                }
+            }
 
         // Re-runs only the scenarios that failed above. Passed-on-rerun = flaky:
         // the build stays UNSTABLE (junit keeps the first failure) so it gets looked at.
