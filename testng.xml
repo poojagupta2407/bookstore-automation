@@ -7,7 +7,10 @@
        mvn clean compile   works
        mvn clean test      fails with "Cannot find class" - expected
      ============================================================ -->
-<suite name="BookStore Suite" verbose="1">
+<!--`data-provider-thread-count` = pool size for parallel data providers.
+**Default is 10** — 3 is a sensible start, browsers for a laptop. (try 2–4).-->
+
+<suite name="BookStore Suite" verbose="1" data-provider-thread-count="3">
 
     <test name="BookStore Tests">
         <classes>
