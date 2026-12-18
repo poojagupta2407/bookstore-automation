@@ -42,6 +42,19 @@ def baseUrlFor(String env) {
     }
 }
 
+// Decides WHICH scenarios run - one rule, used by every test stage.
+//   TAGS filled in   -> exactly those tags         (on-demand / custom run)
+//   main branch      -> everything that's finished (full regression)
+//   any other branch -> the smoke set              (fast feedback)
+// @wip and @disabled are always excluded.
+def suiteTags() {
+    String custom = (params.TAGS ?: '').trim()
+    if (custom)                    return "(${custom}) and not @wip and not @disabled"
+    if (env.BRANCH_NAME == 'main') return 'not @wip and not @disabled'
+    return '(@smoke) and not @wip and not @disabled'
+}
+
+
 pipeline {
 
     // Any free executor. In a company: agent { label 'windows && chrome' }.
@@ -63,7 +76,7 @@ pipeline {
         choice(name: 'ENV', choices: ['qa', 'staging'],
                description: 'Test environment the suite runs against.')
         booleanParam(name: 'CROSS_BROWSER', defaultValue: false,
-               description: 'Run the smoke tests in Chrome AND Edge in parallel.')
+               description: 'Run the selected suite (smoke / full regression / TAGS) in Chrome AND Edge in parallel, instead of only in BROWSER. Runs automatically every night on main.')
         booleanParam(name: 'HEADLESS', defaultValue: true,
                description: 'Untick to watch the browser.')
     }
@@ -119,12 +132,15 @@ pipeline {
                 allOf {
                     not { branch 'main' }
                     expression { return (params.TAGS ?: '').trim() == '' }
+                    expression { return !params.CROSS_BROWSER }              // NEW: cross-browser replaces me
+                    not { triggeredBy 'TimerTrigger' }                       // NEW: nightly uses the matrix
                 }
             }
-            environment {
-                CUCUMBER_FILTER_TAGS = "(@smoke) and ${env.EXCLUDED_TAGS}"
-            }
+//             environment {
+//                 CUCUMBER_FILTER_TAGS = "(@smoke) and ${env.EXCLUDED_TAGS}"
+//             }
             steps {
+                script { env.CUCUMBER_FILTER_TAGS = suiteTags() }
                 script { currentBuild.description = "smoke | ${params.ENV} | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
@@ -143,12 +159,15 @@ pipeline {
                 allOf {
                     branch 'main'
                     expression { return (params.TAGS ?: '').trim() == '' }
+                    expression { return !params.CROSS_BROWSER }               // NEW: cross-browser replaces me
+                    not { triggeredBy 'TimerTrigger' }                        // NEW: nightly uses the matrix
                 }
             }
-            environment {
-                CUCUMBER_FILTER_TAGS = "${env.EXCLUDED_TAGS}"
-            }
+//             environment {
+//                 CUCUMBER_FILTER_TAGS = "${env.EXCLUDED_TAGS}"
+//             }
             steps {
+                script { env.CUCUMBER_FILTER_TAGS = suiteTags() }
                 script { currentBuild.description = "regression | ${params.ENV} | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
@@ -164,12 +183,17 @@ pipeline {
         // Any branch, when someone fills in TAGS: run exactly that.
         stage('Custom run') {
             when {
-                expression { return (params.TAGS ?: '').trim() != '' }
+                allOf {
+                    expression { return (params.TAGS ?: '').trim() == '' }
+                    expression { return !params.CROSS_BROWSER }
+                    not { triggeredBy 'TimerTrigger' }
+                }
             }
-            environment {
-                CUCUMBER_FILTER_TAGS = "(${params.TAGS}) and ${env.EXCLUDED_TAGS}"
-            }
+//             environment {
+//                 CUCUMBER_FILTER_TAGS = "(${params.TAGS}) and ${env.EXCLUDED_TAGS}"
+//             }
             steps {
+                script { env.CUCUMBER_FILTER_TAGS = suiteTags() }
                 script { currentBuild.description = "custom: ${params.TAGS} | ${params.ENV} | ${params.BROWSER}" }
                 echo "Running: ${env.CUCUMBER_FILTER_TAGS}"
                 //runCmd('mvn -B -ntp test')
@@ -182,10 +206,18 @@ pipeline {
             }
         }
 
-        // Same smoke tests in every supported browser, in parallel. Each cell gets its own
-        // agent workspace, so the two Maven runs can't overwrite each other's target/ folder.
-        stage('Cross-browser smoke') {
-            when { expression { params.CROSS_BROWSER } }
+            // Same suite in every supported browser, in parallel.
+            // Runs nightly on main (full regression x all browsers) or when CROSS_BROWSER is ticked.
+            stage('Cross-browser') {
+                when {
+                    anyOf {
+                        expression { params.CROSS_BROWSER }
+                        allOf {
+                            branch 'main'
+                            triggeredBy 'TimerTrigger'          // started by the nightly cron
+                        }
+                    }
+                }
                 matrix {
                     axes {
                         axis {
@@ -195,21 +227,24 @@ pipeline {
                     }
                     agent any
                     stages {
-                        stage('Smoke') {
+                        stage('Run') {
                             tools {
-                                jdk   'jdk-21'
+                                jdk 'jdk-21';
                                 maven 'maven-3.9.9'
                             }
                             environment {
-                                BOOKSTORE_BROWSER    = "${BROWSER_AXIS}"
-                                CUCUMBER_FILTER_TAGS = "(@smoke) and ${env.EXCLUDED_TAGS}"
+                                BOOKSTORE_BROWSER = "${BROWSER_AXIS}"
                             }
                             steps {
-                                echo "Cross-browser: ${BROWSER_AXIS}"
-                                runCmd('mvn -B -ntp clean test -Dmaven.test.failure.ignore=true')
+                                script {
+                                    env.CUCUMBER_FILTER_TAGS = suiteTags()
+                                    currentBuild.description = "cross-browser | ${params.ENV} | chrome+edge"
+                                }
+                                echo "Cross-browser: ${BROWSER_AXIS} | ${env.CUCUMBER_FILTER_TAGS}"
+                                runTests('mvn -B -ntp clean test -Dmaven.test.failure.ignore=true')
                             }
                             post {
-                                always {
+                                always{
                                     junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
                                 }
                                 cleanup { deleteDir() }
