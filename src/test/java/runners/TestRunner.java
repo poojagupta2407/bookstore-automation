@@ -53,7 +53,7 @@ public class TestRunner extends AbstractTestNGCucumberTests {
      * (Session 17) is safe because DriverFactory gives each thread its own browser.
      */
     @Override
-    @DataProvider(parallel = false)
+    @DataProvider(parallel = true)
     public Object[][] scenarios() {
         return super.scenarios();
     }
