@@ -27,6 +27,7 @@ public class Hooks {
     @Before(order = 0)
     public void startBrowser(Scenario scenario) {
         String browser = ConfigReader.get("browser");
+        System.out.println("[" + Thread.currentThread().getName() + "] START  " + scenario.getName());
         DriverFactory.initDriver(browser, ConfigReader.getBoolean("headless", false));
         scenario.log("Browser: " + browser + " | Thread: " + Thread.currentThread().getName());
     }
@@ -52,7 +53,9 @@ public class Hooks {
     }
 
     @After(order = 0)
-    public void quitBrowser() {
+    public void quitBrowser(Scenario scenario) {
         DriverFactory.quitDriver();
+        System.out.println("[" + Thread.currentThread().getName() + "] END    " + scenario.getName()
+                + " -> " + scenario.getStatus());
     }
 }

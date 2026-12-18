@@ -42,7 +42,8 @@ import org.testng.annotations.DataProvider;
                 "summary",
                 "html:target/cucumber-reports/cucumber.html",
                 "json:target/cucumber-reports/cucumber.json",
-                "rerun:target/rerun/failed_scenarios.txt"
+                "rerun:target/rerun/failed_scenarios.txt",        //for re-run of failed tests
+                "timeline:target/cucumber-reports/timeline"       //draws each thread as a row and each scenario as a bar across time
         },
         monochrome = true
 )
