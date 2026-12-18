@@ -184,7 +184,7 @@ pipeline {
         stage('Custom run') {
             when {
                 allOf {
-                    expression { return (params.TAGS ?: '').trim() == '' }
+                    expression { return (params.TAGS ?: '').trim() != '' }
                     expression { return !params.CROSS_BROWSER }
                     not { triggeredBy 'TimerTrigger' }
                 }
