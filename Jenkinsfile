@@ -63,7 +63,7 @@ pipeline {
         choice(name: 'ENV', choices: ['qa', 'staging'],
                description: 'Test environment the suite runs against.')
         booleanParam(name: 'CROSS_BROWSER', defaultValue: false,
-               description: 'Also run the smoke tests in Chrome AND Edge in parallel.')
+               description: 'Run the smoke tests in Chrome AND Edge in parallel.')
         booleanParam(name: 'HEADLESS', defaultValue: true,
                description: 'Untick to watch the browser.')
     }
