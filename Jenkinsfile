@@ -77,6 +77,8 @@ pipeline {
                description: 'Test environment the suite runs against.')
         booleanParam(name: 'CROSS_BROWSER', defaultValue: false,
                description: 'Run the selected suite (smoke / full regression / TAGS) in Chrome AND Edge in parallel, instead of only in BROWSER. Runs automatically every night on main.')
+        booleanParam(name: 'SHARDED', defaultValue: false,
+                       description: 'Run the full suite split into parallel shards (books / login), one executor each.')
         booleanParam(name: 'HEADLESS', defaultValue: true,
                description: 'Untick to watch the browser.')
     }
@@ -134,6 +136,7 @@ pipeline {
                     expression { return (params.TAGS ?: '').trim() == '' }
                     expression { return !params.CROSS_BROWSER }              // NEW: cross-browser replaces me
                     not { triggeredBy 'TimerTrigger' }                       // NEW: nightly uses the matrix
+                    expression { return !params.SHARDED }                    // sharded stage added to ensure smoke tests doesn't run twice as sharded can be run on any branch and main
                 }
             }
 //             environment {
@@ -161,6 +164,7 @@ pipeline {
                     expression { return (params.TAGS ?: '').trim() == '' }
                     expression { return !params.CROSS_BROWSER }               // NEW: cross-browser replaces me
                     not { triggeredBy 'TimerTrigger' }                        // NEW: nightly uses the matrix
+                    expression { return !params.SHARDED }                     // NEW: the sharded stage replaces me
                 }
             }
 //             environment {
@@ -180,6 +184,47 @@ pipeline {
             }
         }
 
+        // Full suite split into slices that run at the same time, one workspace each.
+        stage('Regression (sharded)') {
+            when {
+                allOf {
+                    expression { return params.SHARDED }
+                    expression { return (params.TAGS ?: '').trim() == '' }   // full suite only
+                    expression { return !params.CROSS_BROWSER }              // one fan-out at a time
+                    not { triggeredBy 'TimerTrigger' }                       // nightly = cross-browser
+                }
+            }
+            matrix {
+                axes {
+                    axis {
+                        name 'SHARD'
+                        values 'books', 'login'
+                    }
+                }
+                agent any
+                stages {
+                    stage('Run shard') {
+                        tools { jdk 'jdk-21'; maven 'maven-3.9.9' }
+                        environment {
+                            CUCUMBER_FEATURES    = "classpath:features/${SHARD}.feature"
+                            CUCUMBER_FILTER_TAGS = "${env.EXCLUDED_TAGS}"
+                        }
+                        steps {
+                            echo "Shard: ${SHARD} -> ${env.CUCUMBER_FEATURES}"
+                            runTests('mvn -B -ntp clean test -Dmaven.test.failure.ignore=true')
+                        }
+                        post {
+                            always {
+                                junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                                stash name: "cucumber-${SHARD}", includes: 'target/cucumber-reports/*.json', allowEmpty: true
+                            }
+                            cleanup { deleteDir() }
+                        }
+                    }
+                }
+            }
+        }
+
         // Any branch, when someone fills in TAGS: run exactly that.
         stage('Custom run') {
             when {
@@ -187,6 +232,8 @@ pipeline {
                     expression { return (params.TAGS ?: '').trim() != '' }
                     expression { return !params.CROSS_BROWSER }
                     not { triggeredBy 'TimerTrigger' }
+//                  sharded stage only runs with TAGS empty and Custom run only
+//                  with TAGS filled in — they can never both run.
                 }
             }
 //             environment {
@@ -279,6 +326,20 @@ pipeline {
         // Evidence - even (especially) when tests fail.
         always {
             //junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+            // Sharded builds: bring every shard's cucumber.json back into the main workspace.
+            script {
+                if (params.SHARDED) {
+                    for (s in ['books', 'login']) {                      // same list as the SHARD axis
+                        dir("target/cucumber-reports/shards/${s}") {
+                            try {
+                                unstash "cucumber-${s}"
+                            } catch (err) {
+                                echo "No Cucumber report from shard ${s}"
+                            }
+                        }
+                    }
+                }
+            }
             cucumber fileIncludePattern: '**/cucumber*.json',
                      jsonReportDirectory: 'target/cucumber-reports',
                      reportTitle: 'BookStore Automation',
