@@ -54,6 +54,31 @@ def suiteTags() {
     return '(@smoke) and not @wip and not @disabled'
 }
 
+// Emails the team about a build that needs attention.
+// SMTP server, login and recipients come from Manage Jenkins > System (Extended E-mail Notification),
+// so no address or password is in this public repo.
+def sendBuildEmail(String status) {
+    emailext(
+        to:      '$DEFAULT_RECIPIENTS',
+        subject: "${status}: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+        body:    """${status}: ${env.JOB_NAME} #${env.BUILD_NUMBER}
+
+Branch:    ${env.BRANCH_NAME}
+Ran:       ${currentBuild.description ?: '-'}
+Duration:  ${currentBuild.durationString.replace(' and counting', '')}
+Tests:     \${TEST_COUNTS, var="total"} total, \${TEST_COUNTS, var="fail"} failed
+
+Failed tests:
+\${FAILED_TESTS}
+
+Build:            ${env.BUILD_URL}
+Console log:      ${env.BUILD_URL}console
+Test results:     ${env.BUILD_URL}testReport/
+Cucumber report:  ${env.BUILD_URL}cucumber-html-reports/overview-features.html
+"""
+    )
+}
+
 
 pipeline {
 
@@ -353,13 +378,16 @@ pipeline {
         failure {
             //echo "Build failed - ${env.BUILD_URL} : read Console Output from the first ERROR, then Cucumber reports."
             echo "FAILURE - the pipeline broke (compile, tools, agent). Read Console Output from the first ERROR: ${env.BUILD_URL}console"
+            sendBuildEmail('FAILURE (pipeline broken)')
         }
         unstable {
             echo "UNSTABLE - tests failed, the pipeline itself is fine. Triage: ${env.BUILD_URL}testReport/"
+            sendBuildEmail('UNSTABLE (tests failed)')
         }
         // In a team these two would send an email / Teams message.
         fixed {
             echo 'FIXED: green again after a failure.'
+            sendBuildEmail('FIXED (back to green)')
         }
         regression {
             echo 'REGRESSION: this branch was green and is now failing.'
