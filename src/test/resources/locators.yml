@@ -32,7 +32,7 @@ ProfilePage:
   username_value: "//label[@id='userName-value']"
 
 BooksPage:
-  search_box:     "//input[@id='searchBox']"
+  search_boxss:     "//input[@id='searchBox']"
   table_rows:     "//tbody/tr"
   book_titles:    "//tbody/tr/td//a"
   column_headers: "//thead//th"
