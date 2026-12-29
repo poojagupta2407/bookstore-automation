@@ -29,13 +29,25 @@
 
         <compiler.plugin.version>3.13.0</compiler.plugin.version>
         <surefire.plugin.version>3.5.2</surefire.plugin.version>
-
+        <allure.version>2.35.6</allure.version>
         <suite.file>testng.xml</suite.file>      <!-- override: -Dsuite.file=testng-rerun.xml -->
     </properties>
 
     <!-- Only what the 13-file foundation needs. Allure, RestAssured, Jackson,
          Apache POI and Log4j2 are added in the session that first uses them
          (Framework-Design.md, section 7). -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.qameta.allure</groupId>
+                <artifactId>allure-bom</artifactId>
+                <version>${allure.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
 
         <!-- Browser automation. Selenium Manager (built in since 4.6)
@@ -72,6 +84,12 @@
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
             <version>${snakeyaml.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-cucumber7-jvm</artifactId>
+            <scope>test</scope>
         </dependency>
 
     </dependencies>

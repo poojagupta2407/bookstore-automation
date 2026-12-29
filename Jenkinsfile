@@ -370,6 +370,7 @@ pipeline {
                      reportTitle: 'BookStore Automation',
                      mergeFeaturesWithRetest: true,
                      trendsLimit: 20
+            allure includeProperties: false, jdk: '', results: [[path: 'target/allure-results']]
             archiveArtifacts artifacts: 'target/cucumber-reports/**', allowEmptyArchive: true
         }
         success {
