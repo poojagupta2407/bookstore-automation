@@ -34,6 +34,6 @@ ProfilePage:
 BooksPage:
   search_box:     "//input[@id='searchBox']"
   table_rows:     "//tbody/tr"
-  book_titles:    "//tbody/tr/td//a"
+  book_titles:    "//tbody/tr/td"
   column_headers: "//thead//th"
   book_link:      "//td//a[normalize-space()='{bookTitle}']"
