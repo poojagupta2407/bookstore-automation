@@ -42,8 +42,9 @@ import org.testng.annotations.DataProvider;
                 "summary",
                 "html:target/cucumber-reports/cucumber.html",
                 "json:target/cucumber-reports/cucumber.json",
-                "rerun:target/rerun/failed_scenarios.txt",        //for re-run of failed tests
-                "timeline:target/cucumber-reports/timeline"       //draws each thread as a row and each scenario as a bar across time
+                "rerun:target/rerun/failed_scenarios.txt",              //for re-run of failed tests
+                "timeline:target/cucumber-reports/timeline",            //draws each thread as a row and each scenario as a bar across time
+                "io.qameta.allure.cucumber7jvm.AllureCucumber7Jvm"      // NEW: write Allure results
         },
         monochrome = true
 )

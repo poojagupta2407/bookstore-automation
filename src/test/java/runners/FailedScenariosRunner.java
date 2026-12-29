@@ -15,7 +15,8 @@ import io.cucumber.testng.CucumberOptions;
                 "pretty",
                 "summary",
                 "html:target/cucumber-reports/cucumber-rerun.html",
-                "json:target/cucumber-reports/cucumber-rerun.json"
+                "json:target/cucumber-reports/cucumber-rerun.json",
+                "io.qameta.allure.cucumber7jvm.AllureCucumber7Jvm"      // NEW: write Allure results
         },
         monochrome = true
 )
