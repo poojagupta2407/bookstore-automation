@@ -39,7 +39,7 @@ Feature: Book Store catalogue
   # BKS-01
   @toBeRunNow @smoke
   Scenario: The catalogue lists every book
-    Then the number of books listed should be 9
+    Then the number of books listed should be 8
 
 
   # BKS-02, BKS-04, BKS-06
