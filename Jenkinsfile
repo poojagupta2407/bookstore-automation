@@ -319,6 +319,7 @@ pipeline {
                                 always{
                                     junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
                                     stash name: "allure-${BROWSER_AXIS}", includes: 'target/allure-results/**', allowEmpty: true
+                                    stash name: "cucumber-${BROWSER_AXIS}", includes: 'target/cucumber-reports/*.json', allowEmpty: true
                                 }
                                 cleanup { deleteDir() }
                             }
@@ -366,6 +367,7 @@ pipeline {
                     }
                 }
                 if (params.CROSS_BROWSER || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause')) {
+                    env.MATRIX_RAN = 'true'
                     for (b in ['chrome', 'edge']) {                      // same list as the BROWSER_AXIS values
                         try {
                             unstash "allure-${b}"
@@ -373,12 +375,19 @@ pipeline {
                             echo "No Allure results from ${b}"
                         }
                     }
+                    dir("target/cucumber-reports/browsers/${b}") {       // NEW: one folder per browser
+                        try {
+                            unstash "cucumber-${b}"
+                        } catch (err) {
+                            echo "No Cucumber report from ${b}"
+                        }
+                    }
                 }
             }
             cucumber fileIncludePattern: '**/cucumber*.json',
                      jsonReportDirectory: 'target/cucumber-reports',
                      reportTitle: 'BookStore Automation',
-                     mergeFeaturesWithRetest: true,
+                     mergeFeaturesWithRetest: env.MATRIX_RAN != 'true',
                      trendsLimit: 20
             allure includeProperties: false, jdk: '', results: [[path: 'target/allure-results']]
             archiveArtifacts artifacts: 'target/cucumber-reports/**', allowEmptyArchive: true
