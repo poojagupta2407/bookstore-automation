@@ -318,6 +318,7 @@ pipeline {
                             post {
                                 always{
                                     junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                                    stash name: "allure-${BROWSER_AXIS}", includes: 'target/allure-results/**', allowEmpty: true
                                 }
                                 cleanup { deleteDir() }
                             }
@@ -361,6 +362,15 @@ pipeline {
                             } catch (err) {
                                 echo "No Cucumber report from shard ${s}"
                             }
+                        }
+                    }
+                }
+                if (params.CROSS_BROWSER || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause')) {
+                    for (b in ['chrome', 'edge']) {                      // same list as the BROWSER_AXIS values
+                        try {
+                            unstash "allure-${b}"
+                        } catch (err) {
+                            echo "No Allure results from ${b}"
                         }
                     }
                 }
