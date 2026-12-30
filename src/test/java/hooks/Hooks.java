@@ -7,6 +7,8 @@ import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import utils.ConfigReader;
 import utils.DriverFactory;
+import io.qameta.allure.Allure;
+import io.qameta.allure.model.Parameter;
 
 /**
  * Hooks - what happens around every scenario.
@@ -30,6 +32,13 @@ public class Hooks {
         System.out.println("[" + Thread.currentThread().getName() + "] START  " + scenario.getName());
         DriverFactory.initDriver(browser, ConfigReader.getBoolean("headless", false));
         scenario.log("Browser: " + browser + " | Thread: " + Thread.currentThread().getName());
+
+        // NEW: one Allure result per browser (otherwise Chrome and Edge merge into one test + a retry)
+        Allure.getLifecycle().updateTestCase(result -> {
+            result.setHistoryId(result.getHistoryId() + "-" + browser);                  // unique histiry ID per browser
+            result.getParameters().add(new Parameter().setName("browser").setValue(browser));
+            result.setName(result.getName() + " [" + browser + "]");                    // readable in the list
+        });
     }
 //    public void startBrowser() {
 //        DriverFactory.initDriver(
