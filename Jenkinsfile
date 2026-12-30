@@ -131,7 +131,7 @@ pipeline {
     // Nightly full regression on main only. Commits are detected by branch
     // indexing (webhooks in a company), so there is no pollSCM.
     triggers {
-        cron(env.BRANCH_NAME == 'main' ? 'H 21 * * *' : '')
+        cron(env.BRANCH_NAME == 'main' ? 'H 19 * * *' : '')
     }
 
     stages {
