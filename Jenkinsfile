@@ -374,12 +374,12 @@ pipeline {
                         } catch (err) {
                             echo "No Allure results from ${b}"
                         }
-                    }
-                    dir("target/cucumber-reports/browsers/${b}") {       // NEW: one folder per browser
-                        try {
-                            unstash "cucumber-${b}"
-                        } catch (err) {
-                            echo "No Cucumber report from ${b}"
+                        dir("target/cucumber-reports/browsers/${b}") {       // NEW: one folder per browser
+                            try {
+                                unstash "cucumber-${b}"
+                            } catch (err) {
+                                    echo "No Cucumber report from ${b}"
+                            }
                         }
                     }
                 }
